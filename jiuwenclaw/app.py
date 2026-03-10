@@ -120,6 +120,16 @@ _FORWARD_NO_LOCAL_HANDLER_METHODS = frozenset({
     "skills.uninstall",
 })
 
+
+def _is_safe_session_id(session_id: str) -> bool:
+    """Return True when session_id is a plain directory name under workspace/session."""
+    path = Path(session_id)
+    if path.is_absolute() or path.name != session_id:
+        return False
+    if ".." in path.parts or "\\" in session_id:
+        return False
+    return True
+
 # 配置信息：config.get 返回、config.set 可修改的键（前端 param 名 -> 环境变量名）
 _CONFIG_SET_ENV_MAP = {
     "model_provider": "MODEL_PROVIDER",
@@ -339,6 +349,11 @@ def _register_web_handlers(
             )
             return
         session_id_to_create = session_id_to_create.strip()
+        if not _is_safe_session_id(session_id_to_create):
+            await channel.send_response(
+                ws, req_id, ok=False, error="invalid session_id", code="BAD_REQUEST",
+            )
+            return
 
         workspace_session_dir = _PROJECT_ROOT / "workspace" / "session"
         if not workspace_session_dir.exists():
@@ -366,6 +381,11 @@ def _register_web_handlers(
             )
             return
         session_id_to_delete = session_id_to_delete.strip()
+        if not _is_safe_session_id(session_id_to_delete):
+            await channel.send_response(
+                ws, req_id, ok=False, error="invalid session_id", code="BAD_REQUEST",
+            )
+            return
 
         workspace_session_dir = _PROJECT_ROOT / "workspace" / "session"
         session_dir = workspace_session_dir / session_id_to_delete
